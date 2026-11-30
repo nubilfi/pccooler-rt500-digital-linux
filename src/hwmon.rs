@@ -1,7 +1,13 @@
+//! CPU temperature reading via Linux `hwmon`
+//!
+//! On Linux the same data lives in
+//! `/sys/class/hwmon/hwmonN/{name,temp*_input,temp*_label}`
+
 use std::{fs, path::Path};
 
 use anyhow::Result;
 
+/// One temperature input found under `/sys/class/hwmon`
 #[derive(Debug, Clone)]
 pub struct TempInput {
     pub hwmon: String,
@@ -10,6 +16,7 @@ pub struct TempInput {
     pub path: String,
 }
 
+/// List all `temp*_input` nodes with best-effort chip/label names
 pub fn list_inputs() -> Vec<TempInput> {
     let mut out = Vec::new();
 
@@ -56,6 +63,7 @@ pub fn list_inputs() -> Vec<TempInput> {
     out
 }
 
+/// Read one `temp*_input` (millidegrees Celsius) as whole degrees
 pub fn read_input(path: &str) -> Result<i32> {
     let raw = fs::read_to_string(Path::new(path))?;
     let milli: i32 = raw.trim().parse()?;
@@ -63,10 +71,19 @@ pub fn read_input(path: &str) -> Result<i32> {
     Ok(milli.div_euclid(1000))
 }
 
+/// Pick the most plausible CPU package sensor, preference for
+/// `CPU`/`CPU Package`/`Tctl` over motherboard/GPU
+///
+/// Priority:
+/// 1. chips `coretemp`, `k10temp`, `zenpower`, `k8temp`, `via-cputemp`
+///    with label containing `package`, `tctl`, `tdie`, or any label
+///    when the chip only exposes one input
+/// 2. any input whose label mentions `cpu` or `package`
+/// 3. the first available input
 pub fn pick_cpu_input(inputs: &[TempInput]) -> Option<TempInput> {
-    const CPU_HIPS: [&str; 5] = ["coretemp", "k10temp", "zenpower", "k8temp", "via-cputemp"];
+    const CPU_CHIPS: [&str; 5] = ["coretemp", "k10temp", "zenpower", "k8temp", "via-cputemp"];
 
-    for chip in CPU_HIPS {
+    for chip in CPU_CHIPS {
         let mut candidates: Vec<&TempInput> = inputs
             .iter()
             .filter(|t| t.chip.eq_ignore_ascii_case(chip))
@@ -87,6 +104,7 @@ pub fn pick_cpu_input(inputs: &[TempInput]) -> Option<TempInput> {
             }
         }
 
+        // single input chips (e.g. some k10temp), take the first
         if let Some(t) = candidates.first() {
             return Some((*t).clone());
         }
@@ -103,6 +121,7 @@ pub fn pick_cpu_input(inputs: &[TempInput]) -> Option<TempInput> {
     inputs.first().cloned()
 }
 
+/// pick CPU sensor and read it
 pub fn read_cpu_temp() -> Result<(TempInput, i32)> {
     let inputs = list_inputs();
     let picked = pick_cpu_input(&inputs)

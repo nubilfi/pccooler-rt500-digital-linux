@@ -11,6 +11,10 @@ pub const REPORT_ID: u8 = 0x07;
 /// Sends `0x41` (65) to HID
 pub const REPORT_LEN: usize = 65;
 
+/// Length returned by `HIDIOCGFEATURE` on hidraw
+/// Reading 65 bytes fails with `EINVAL`/`Value too large for defined data type`
+pub const FEATURE_READ_LEN: usize = 64;
+
 /// Vendor defined usage page/usage driver filters
 pub const USAGE_PAGE: u16 = 0xFF01;
 pub const USAGE: u16 = 0x0001;
@@ -40,8 +44,8 @@ pub fn clamp_temp(temp_c: i32) -> u8 {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum DigitOrder {
     #[default]
-    OnesTensHundreds,
     HundredsTensOnes,
+    OnesTensHundreds,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -131,23 +135,42 @@ mod tests {
 
     #[test]
     fn temp_packet_matches_layout() {
-        // 45 C -> ones=5, tens=4, hundreds=0
+        // 45 C -> hundreds=0, tens=4, ones=5
         let p = build_temp_packet(45);
         assert_eq!(p.len(), REPORT_LEN);
-        assert_eq!(&p[0..6], &[0x07, 0xFF, 0xFF, 5, 4, 0]);
+        assert_eq!(&p[0..6], &[0x07, 0xFF, 0xFF, 0, 4, 5]);
         assert!(p[6..].iter().all(|&b| b == 0));
+    }
+
+    #[test]
+    fn temp_packet_44_blanks_leading_zero() {
+        // 00 04 04 displays "44"
+        let p = build_temp_packet(44);
+        assert_eq!(&p[0..6], &[0x07, 0xFF, 0xFF, 0, 4, 4]);
+    }
+
+    #[test]
+    fn temp_packet_order() {
+        let p = build_temp_packet_with_options(
+            45,
+            TempPacketOptions {
+                digit_order: DigitOrder::OnesTensHundreds,
+                prefix: 0xFF,
+            },
+        );
+        assert_eq!(&p[0..6], &[0x07, 0xFF, 0xFF, 5, 4, 0]);
     }
 
     #[test]
     fn temp_packet_hundreds() {
         let p = build_temp_packet(123);
-        assert_eq!(&p[0..6], &[0x07, 0xFF, 0xFF, 3, 2, 1]);
+        assert_eq!(&p[0..6], &[0x07, 0xFF, 0xFF, 1, 2, 3]);
     }
 
     #[test]
     fn temp_clamped() {
         assert_eq!(build_temp_packet(-5)[3..6], [0, 0, 0]);
-        assert_eq!(build_temp_packet(999)[3..6], [9, 9, 1]);
+        assert_eq!(build_temp_packet(999)[3..6], [1, 9, 9]);
     }
 
     #[test]
