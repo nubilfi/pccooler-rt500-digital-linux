@@ -1,0 +1,24 @@
+# PCCooler RT500 Digital HID devices (CPS-Digital)
+#
+# Install:
+#   sudo cp 99-pccooler-rt500.rules /etc/udev/rules.d/
+#   sudo udevadm control --reload-rules && sudo udevadm trigger
+#
+# The cooler connects through the motherboard 9-pin USB header and appears as a vendor-defined HID device 
+
+# The uaccess tag grants the logged-in seat user access via ACL,  keep it on its own line
+# f GROUP below does not exist on this distro, udev ignores the whole line that failed to resolve the group, including the tag
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1a2c", ATTRS{idProduct}=="444d", TAG+="uaccess"
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1a2c", ATTRS{idProduct}=="4185", TAG+="uaccess"
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1a2c", ATTRS{idProduct}=="4887", TAG+="uaccess"
+
+# Fedora/RHEL: "wheel",  Debian/Ubuntu: change to "plugdev" if wheel is not the group used for local device access
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1a2c", ATTRS{idProduct}=="444d", MODE="0660", GROUP="wheel"
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1a2c", ATTRS{idProduct}=="4185", MODE="0660", GROUP="wheel"
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1a2c", ATTRS{idProduct}=="4887", MODE="0660", GROUP="wheel"
+
+# Keep the display controller out of USB autosuspend, stop answering HIDIOCSFEATURE with EPROTO after ~10 minutes 
+ACTION=="add", SUBSYSTEM=="usb", ATTR{idVendor}=="1a2c", ATTR{idProduct}=="444d", ATTR{power/control}="on"
+ACTION=="add", SUBSYSTEM=="usb", ATTR{idVendor}=="1a2c", ATTR{idProduct}=="4185", ATTR{power/control}="on"
+ACTION=="add", SUBSYSTEM=="usb", ATTR{idVendor}=="1a2c", ATTR{idProduct}=="4887", ATTR{power/control}="on"
+

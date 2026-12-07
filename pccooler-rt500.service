@@ -1,0 +1,13 @@
+[Unit]
+Description=PCCooler RT500 Digital temperature display
+After=multi-user.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/pccooler-rt500 daemon --interval 2
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+

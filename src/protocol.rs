@@ -69,6 +69,7 @@ pub fn build_temp_packet(temp_c: i32) -> [u8; REPORT_LEN] {
     build_temp_packet_with_options(temp_c, TempPacketOptions::default())
 }
 
+/// Build the four `07 01`..`07 04` init packets
 pub fn build_init_packets() -> [[u8; REPORT_LEN]; 4] {
     let mut p1 = [0u8; REPORT_LEN];
     let mut p2 = [0u8; REPORT_LEN];
